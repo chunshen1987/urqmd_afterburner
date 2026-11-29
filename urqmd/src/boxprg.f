@@ -172,6 +172,20 @@ ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
       Return
       End
 
+      real*8 function collision_midpoint(x1,x2)
+c Use the nearest periodic image when assigning a common vertex.
+      implicit none
+      include 'boxinc.f'
+      real*8 x1,x2,dx
+
+      collision_midpoint=0.5d0*(x1+x2)
+      if(mbox.gt.0.and.mbflag.eq.2.and.solid.lt.1) then
+         dx=x2-x1
+         dx=dx-lbox*anint(dx/lbox)
+         collision_midpoint=modulo(x1+0.5d0*dx+lboxhalbe,lbox)
+     &                      -lboxhalbe
+      endif
+      end
 
 
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc

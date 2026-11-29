@@ -25,7 +25,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       integer line,proflg,tarflg,impflg,beamflg,index,ival,partid
       integer eosflg,i,io
       real*8 rval,caltim,outtim
-      logical dtflag,bret
+      logical dtflag,bret,has_input
 
       character CTOStrng(numcto)*60
       character CTPStrg(numctp)*60
@@ -248,7 +248,7 @@ c   are included in the standard event header output in output.f.
 c   Currently, 72 CTPs are written.
 cc
       CTOption(1)=0  
-      CTOStrng(1)=' resonance widths are mass dependent '
+      CTOStrng(1)=' fixed resonance widths (0: mass dependent)'
       CTOption(2)=0
       CTOStrng(2)=' conservation of scattering plane'
       CTOption(3)=0  
@@ -314,7 +314,7 @@ cc
       CTOption(33)=0
       CTOStrng(33)=' use tables & m-dep. for pmean in fprwdt & fwidth'
       CTOption(34)=1
-      CTOStrng(34)=' lifetme according to m-dep. width'
+      CTOStrng(34)=' lifetime: 0=fixed, 1=mass dependent, 2+=delay'
       CTOption(35)=1
       CTOStrng(35)=' generate high precision tables'
       CTOption(36)=0
@@ -392,20 +392,27 @@ c and units 14, 15 for output
       call get_environment_variable('ftn30',file30)
       if (file9(1:4).ne.'    ') then
          OPEN(UNIT=9,FILE=file9,STATUS='OLD',FORM='FORMATTED')
-C peak into input file to find out if cto40 is specified.
+      elseif (file10(1:4).ne.'    ') then
+         inquire(file='fort.9',exist=has_input)
+         if(has_input) open(unit=9,file='fort.9',status='old')
+      endif
+      inquire(unit=9,opened=has_input)
+      if(has_input) then
+C Read continuation mode and seed before RNG initialization.
          do
-           read(9,99,end=9) flag,inputstr
-           if(flag.eq.'cto') then
-             read(inputstr,fmt=*,err=88,end=88) index,ival
-             if(index.eq.40) then
-               CTOption(40) = ival
-               goto 9
-             endif
-           endif
+            read(9,99,end=9) flag,inputstr
+            line=line+1
+            if(flag.eq.'xxx'.or.flag.eq.'end') exit
+            if(flag.eq.'cto') then
+               read(inputstr,fmt=*,err=88,end=88) index,ival
+               if(index.eq.40) CTOption(40)=ival
+            elseif(flag.eq.'rsd') then
+               read(inputstr,fmt=*,err=88,end=88) ranseed
+            endif
          enddo
  9       continue
-C re-open input file so that everything is fresh.
          rewind(UNIT=9)
+         line=0
       endif
       if (file10(1:4).ne.'    ') then
          OPEN(UNIT=10,FILE=file10,STATUS='OLD',FORM='FORMATTED')
@@ -459,6 +466,7 @@ c in case of old event readin
       entry getparams
       
       rewind(UNIT=9)
+      line=0
  
 c read input lines
  1    continue
@@ -727,7 +735,8 @@ c nev: number of events
          read(inputstr,fmt=*,err=88,end=88) nevents 
 c rsd: 
       elseif(flag.eq.'rsd') then
-         read(inputstr,fmt=*,err=88,end=88) ranseed
+         read(inputstr,fmt=*,err=88,end=88) ival
+         if(CTOption(40).eq.0) ranseed=ival
 c cdt: collision time step
       elseif(flag.eq.'cdt') then
          read(inputstr,fmt=*,err=88,end=88) dtimestep

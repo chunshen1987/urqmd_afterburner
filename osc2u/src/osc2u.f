@@ -325,7 +325,7 @@ c now write particle-output
      @        pz(i),fmass(i),
      @        ityp(i),iso3(i),charge(i),
      @        lstcoll(i),ncoll(i),origin(i),
-     @        dectime(i),thad(i),xtotfac(i)
+     @        dectime(i),tform(i),xtotfac(i)
 
  31   continue
 

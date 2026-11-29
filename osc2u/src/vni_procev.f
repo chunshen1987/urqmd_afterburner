@@ -17,13 +17,11 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
       real*8 pcm,eb,embeam,emtarget
       real*8 gaeq,beeq,galab,belab,ppeq,pteq
 
-      real*8 gam,betx,bety,betz
-
       real*8 emnuc
       parameter (emnuc = 0.938)
 
       integer i,pdgid,it,i3,fchg,tstep,nbar_old
-      real*8 tmin,deltat,energ,dectim
+      real*8 deltat,energ,dectim
 
 c set extended output option
       CTOption(41)=1
@@ -85,6 +83,11 @@ cccccccccccccccccccccccccccccccccccccccc
 c convert particle ID
          pdgid=t_ityp(i)
          call pdg2id(it,i3,pdgid)
+         if(it.eq.0) then
+            write(0,*) 'Unsupported OSCAR PDG ID ',pdgid,
+     &                 ' in event ',event,', particle ',i
+            stop 1
+         endif
          t_ityp(i)=it
          t_iso3(i)=i3
 c fill baryon slots
@@ -136,8 +139,6 @@ c now fill meson slots
       nmes=nbar-nbar_old
       nbar=nbar_old
 
-      tmin=1d10
-
 c now process urqmd-vectors
       do 101 i=1,npart
          charge(i)=fchg(iso3(i),ityp(i))
@@ -145,22 +146,11 @@ c now process urqmd-vectors
 c tag particles as input
          origin(i)=99
  
-c set decay time for resonances
-         dectime(i) = r0(i)+dectim(i)
-
-c set hadronization time 
-         thad(i) = r0(i)
-
-c determine earliest freeze-out time
-         if(r0(i).lt.tmin) tmin=r0(i)
-
-         betx=px(i)/p0(i)
-         bety=py(i)/p0(i)
-         betz=pz(i)/p0(i)
-         gam=1/sqrt(1d0-(betx**2+bety**2+betz**2))
-         
-
-c      write(21,*) (tform(i)-r0(i))*betz+rz(i),tform(i)
+c OSCAR times are absolute in the computational frame. Imported
+c hadrons can interact and start their decay clock once formed.
+         tform(i) = max(r0(i),tform(i))
+         xtotfac(i) = 0.d0
+         dectime(i) = tform(i)+dectim(i)
 
 c     initialize freeze-out slots
          frr0(i)=r0(i)
@@ -174,25 +164,14 @@ c     initialize freeze-out slots
 
  101  continue
 
-c      tstep=int(tmin)
       tstep=0
 
 c backpropagate particles
       do 102 i=1,npart
 
-c set special info for prehad. cluster, unformed and formed hadron
-c currently available: r0(i)    : hadronization time (absolute)
-c                      tform(i) : formation time (absolute)
-c                      tmin     : system time (absolute)
-
-
-c     check for different hadronization times
+c Propagate from hadronization to the initial system time.
          deltat   = r0(i)-dble(tstep)
-         if(deltat.gt.1d-5) then
-c     set formation time to hadronization time
-c            tform(i)   = max(r0(i),tform(i))
-            xtotfac(i) = 0d0
-c     propagate backwards to earliest hadronization time
+         if(deltat.ne.0.d0) then
             energ    = p0(i)
             r0(i)    = dble(tstep)
             rx(i)    = rx(i) - px(i)/energ*deltat

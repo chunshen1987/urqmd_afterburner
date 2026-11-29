@@ -43,7 +43,7 @@ c 6*nmax integer
      +     t_r0(nmax), t_rx(nmax), t_ry(nmax), t_rz(nmax),
      +     t_p0(nmax), t_px(nmax), t_py(nmax), t_pz(nmax),
      +     t_fmass(nmax), t_tform(nmax),
-     +     dectime(nmax), tform(nmax), xtotfac(nmax), thad(nmax)
+     +     dectime(nmax), tform(nmax), xtotfac(nmax)
 
 c 8*nmax*nmax + 40*nmax real*8        
       
@@ -51,7 +51,7 @@ c 8*nmax*nmax + 40*nmax real*8
      &            t_ityp,t_iso3
       common /coor/ r0, rx, ry, rz, p0, px, py, pz, fmass, dectime,
      &              t_r0,t_rx,t_ry,t_rz,t_p0,t_px,t_py,t_pz,t_fmass
-      common /frag/ tform, xtotfac, t_tform, thad
+      common /frag/ tform, xtotfac, t_tform
 
       integer numcto,numctp
       parameter(numcto=400,numctp=400)

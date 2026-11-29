@@ -48,7 +48,7 @@ c..D-Mesons
 c
 c first determine width of resonace
 c
-      if(CTOption(1).eq.0.and.CTOption(34).ne.1) then
+      if(CTOption(1).eq.0.and.CTOption(34).ne.0) then
 c     mass dependent width
          wid=fwidth(ityp(ind),iso3(ind),fmass(ind))*CTParam(1)
       else

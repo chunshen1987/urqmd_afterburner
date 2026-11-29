@@ -185,14 +185,9 @@ cb search for the ITYP in IDTAB
          endif
  99   continue
 
-      ityp=99
+      ityp=0
       iso3=0
       return
-
-c      write(6,*) ' fatal error in pdg2ityp: unknown PDG-Id: ',pdgid
-c      stop
-
-c handle all unknown ityps
 
       end
 

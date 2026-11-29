@@ -20,13 +20,6 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
       integer ind
       real*8 gg,wid,tau,ranf,widit
-c
-cspez
-      if(ityp(ind).eq.99) then
-         dectim=1d34
-         return
-      endif
-
 c first determine width of resonace
 c     fixed width
          wid=widit(ityp(ind))*CTParam(1)

@@ -29,8 +29,8 @@ c.. variables used for density calculation
        parameter (sigma=1.5d0)
        real*8 vx,vy,vz,vz2,gammaz,g,b
        real*8 betax,betay,betaz,j0cf,j1cf,j2cf,j3cf
-       real*8 beta2,gboost,j0rs,j1rs,j2rs,j3rs  
-       real*8 pseudorap,pseudorapj,momtotj,ptransj,diff
+       real*8 beta2,gboost,j0rs
+       real*8 pseudorap,pseudorapj,ptransj,pzj
 
        include 'coms.f'
        include 'comres.f'
@@ -62,6 +62,7 @@ c..   if Lorentz-contraction of projectile and target is enabled
        if (test.gt.f) paulibl = .false.
        if (CTOption(10).eq.1) paulibl=.false.
 
+       if(CTOption(46).eq.1) goto 4
        rhob = rhob*(2.0d0*gw/pi)**1.5/rho0 
                 
 
@@ -180,18 +181,6 @@ c the components of jmu in the computational frame
 c transform jmu to the frame where j-vector is zero
         j0rs=gboost*j0cf-betax*gboost*j1cf
      &    -betay*gboost*j2cf-betaz*gboost*j3cf
-        j1rs=(-betax)*gboost*j0cf
-     &    +(1.0d0+(gboost-1.0d0)*betax**2/beta2)*j1cf
-     &    +(gboost-1.0d0)*betax*betay/beta2*j2cf
-     &    +(gboost-1.0d0)*betax*betaz/beta2*j3cf
-        j2rs=(-betay)*gboost*j0cf
-     &    +(gboost-1.0d0)*betay*betax/beta2*j1cf
-     &    +(1.0d0+(gboost-1.0d0)*betay**2/beta2)*j2cf
-     &    +(gboost-1.0d0)*betay*betaz/beta2*j3cf
-        j3rs=(-betaz)*gboost*j0cf
-     &    +(gboost-1.0d0)*betaz*betax/beta2*j1cf
-     &    +(gboost-1.0d0)*betaz*betay/beta2*j2cf
-     &    +(1.0d0+(gboost-1.0d0)*betaz**2/beta2)*j3cf
 
 c the zero component is the baryon density at position i                   
       rhob=j0rs
@@ -203,6 +192,7 @@ c calculate quark density instead of baryon density
 c calculate the quark density via the four-current
 c.. put the necessary variables to zero
 
+        rhob=0.0d0
         rhobcf=0.0d0
         rhobrs=0.0d0
         betaxj=0.0d0
@@ -215,14 +205,18 @@ c.. put the necessary variables to zero
         
 c loop over all particles   
         do 110 j=1,nbar+nmes        
-           momtotj=dsqrt((pz(j)+ffermpz(j))**2+(py(j)+ffermpy(j))**2
-     $          +(px(j)+ffermpx(j))**2)
-           ptransj=dsqrt((py(j)+ffermpy(j))**2
-     $          +(px(j)+ffermpx(j))**2)
-           pseudorapj=0.5d0*dlog((momtotj+ptransj)/(momtotj-ptransj))     
-           diff=dabs(pseudorapj-pseudorap)
-c           write(*,*)j, pseudorap, diff
-           if((diff.le.CTParam(70)).or.(pseudorap.lt.-999.d0))then
+           if(pseudorap.ge.-999.d0) then
+              ptransj=hypot(px(j)+ffermpx(j),py(j)+ffermpy(j))
+              pzj=pz(j)+ffermpz(j)
+              pseudorapj=0.d0
+              if(ptransj.gt.0.d0) then
+                 pseudorapj=asinh(pzj/ptransj)
+              elseif(pzj.ne.0.d0) then
+c A beam-axis trajectory is outside every finite eta window.
+                 cycle
+              endif
+              if(dabs(pseudorapj-pseudorap).gt.CTParam(70)) cycle
+           endif
  
 c calculate the velocities       
         vx=(px(j)+ffermpx(j))/p0(j)
@@ -258,9 +252,9 @@ c mean values of velocities
        
 c corresponding normalization
         norm=norm+g
-       endif 
  110  continue   
 c velocity of the cell around i         
+        if(norm.le.0.d0) return
         betax=betaxj/norm
         betay=betayj/norm
         betaz=betazj/norm
@@ -280,18 +274,6 @@ c the components of jmu in the computational frame
 c transform jmu to the frame where j-vector is zero
         j0rs=gboost*j0cf-betax*gboost*j1cf
      &    -betay*gboost*j2cf-betaz*gboost*j3cf
-        j1rs=(-betax)*gboost*j0cf
-     &    +(1.0d0+(gboost-1.0d0)*betax**2/beta2)*j1cf
-     &    +(gboost-1.0d0)*betax*betay/beta2*j2cf
-     &    +(gboost-1.0d0)*betax*betaz/beta2*j3cf
-        j2rs=(-betay)*gboost*j0cf
-     &    +(gboost-1.0d0)*betay*betax/beta2*j1cf
-     &    +(1.0d0+(gboost-1.0d0)*betay**2/beta2)*j2cf
-     &    +(gboost-1.0d0)*betay*betaz/beta2*j3cf
-        j3rs=(-betaz)*gboost*j0cf
-     &    +(gboost-1.0d0)*betaz*betax/beta2*j1cf
-     &    +(gboost-1.0d0)*betaz*betay/beta2*j2cf
-     &    +(1.0d0+(gboost-1.0d0)*betaz**2/beta2)*j3cf
 
 c the zero component is the quark density at position i                    
       rhob=j0rs

@@ -277,7 +277,10 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       include 'colltab.f'
       include 'boxinc.f'
 
-      real*8 dst2
+      real*8 distances(-1:1,-1:1,-1:1),times(-1:1,-1:1,-1:1)
+      real*8 dst2,period
+      integer image_limit,ix,iy,iz
+      logical pair_ready
       integer i,all
       integer j,imin,jmin,j0,A
       integer wall
@@ -286,12 +289,18 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       real*8  tn, wallcoll
 cc
       real*8 tcoll,sqrs,sigt,sqrts,sigtot
-      real*8 smin,sigmin,sigfac
+      real*8 smin,sigmin,sigfac,pair_sigma
 
       real*8 colfaci,colfacj,colfac,colfacmin
 
 c     number of "initial" particles in event
       A = At+Ap
+      image_limit=0
+      period=0.d0
+      if(mbox.gt.0.and.mbflag.eq.2.and.solid.lt.1) then
+         image_limit=1
+         period=lbox
+      endif
 c     initially tmin is set to the time-interval until the end of the timestep
 c     tmin is then minimized to the time of the first interaction of 
 c     particle i
@@ -307,6 +316,7 @@ c
 c     other information to be stored together with tmin 
       smin = 0 ! sqrt(s) of interaction
       sigmin = 0 ! total cross section of interaction
+      colfacmin = 1.d0
       imin = 0 ! index of first particle
       jmin = 0 ! index of second particle
 c
@@ -391,54 +401,45 @@ c    accordingly)
      &          (i.le.Apt.and.j.gt.Apt).or.(j.le.Apt.and.i.gt.Apt))
      &         ) then
 
-c
-c  determine time of minimal approach of particles i and j 
-c  relative to current time
-                  call nxtcoll(i,j,dst2,tcoll)
-c
-c  are the particles close enough - check cut off 
-c (default: 250 mbarn, defined in coms.f)
-               if (dst2.lt.hit_sphere) then
-c does the collision occur in the current time step?
-                  if (tcoll.gt.0.d0.and.tcoll.lt.tmin) then
-c     get sqrt(s) and total cross section
-                     sqrs = sqrts(i,j)
-c
-c reduced cross section for leading hadrons of string fragmentation
-c within their formation time 
-c the scaling factor is sigfac which is determined by the
-c individual particles scaling factors xtotfac
-                     if(tform(i).le.acttime+tcoll
-     &                       .and.tform(j).le.acttime+tcoll) then
-                       sigfac=1.d0
-                     else if(tform(i).le.acttime+tcoll
-     &                       .and.tform(j).gt.acttime+tcoll) then
-                       sigfac=xtotfac(j)
-                     else if(tform(j).le.acttime+tcoll
-     &                       .and.tform(i).gt.acttime+tcoll) then
-                       sigfac=xtotfac(i)
-                     else 
-                       sigfac=xtotfac(i)*xtotfac(j)
-                     endif
-c     get total cross section via call to sigtot and rescale
-                     sigt = sigfac*sigtot(i,j,sqrs)
-c     rescale sigtot due to color fluctuations
-                     call colorfluc(ityp(i),ityp(j),sqrs,
-     &                              colfaci,colfacj)
-                     colfac=colfaci*colfacj
-                     sigt = sigt*colfac
-c     are we within the geometrical cross section
-           if ((sigt/CTParam(67)).gt.max(1.d-8,(10.d0*pi*dst2))) then
-c     this collision is to beat, now
-                        tmin = tcoll 
-                        smin = sqrs
-                        sigmin = sigt
-                        imin = i
-                        jmin = j
-                        colfacmin=colfac
-                     endif
-                  endif
-               endif
+c Check all neighboring images in a periodic box. Each image has
+c its own closest-approach time and hence its own formation factors.
+               call nxtcoll(i,j,image_limit,period,distances,times)
+               pair_ready=.false.
+               do iz=-image_limit,image_limit
+                  do iy=-image_limit,image_limit
+                     do ix=-image_limit,image_limit
+                        tcoll=times(ix,iy,iz)
+                        dst2=distances(ix,iy,iz)
+                        if (.not.(dst2.lt.hit_sphere.and.
+     &                      tcoll.gt.0.d0.and.tcoll.lt.tmin)) cycle
+
+                        if (.not.pair_ready) then
+                           sqrs=sqrts(i,j)
+                           pair_sigma=sigtot(i,j,sqrs)
+                           call colorfluc(ityp(i),ityp(j),sqrs,
+     &                                    colfaci,colfacj)
+                           colfac=colfaci*colfacj
+                           pair_ready=.true.
+                        endif
+
+                        sigfac=1.d0
+                        if(tform(i).gt.acttime+tcoll)
+     &                     sigfac=xtotfac(i)
+                        if(tform(j).gt.acttime+tcoll)
+     &                     sigfac=sigfac*xtotfac(j)
+                        sigt=(sigfac*pair_sigma)*colfac
+                        if(sigt/CTParam(67).gt.
+     &                     max(1.d-8,10.d0*pi*dst2)) then
+                           tmin=tcoll
+                           smin=sqrs
+                           sigmin=sigt
+                           imin=i
+                           jmin=j
+                           colfacmin=colfac
+                        endif
+                     enddo
+                  enddo
+               enddo
             endif
  101     continue
          if (imin.gt.0) then
@@ -622,104 +623,87 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
 
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-      subroutine nxtcoll(j,k,dst,dtauc)
-c
-c     Revision : 1.0
-c
-c input:  j,k   : indices of colliding particles 
-coutput dst   : impact parameter squared
-coutput dtauc : collisiontime in the computational system
-c
-c     {\tt nxtcoll}  is the heart  of the collision term. It determines
-c     the time  in the  computional system, when the  collision between
-c     j and k took or will take place ({\tt dtauc}). The squared impact 
-c     parameter of the collision is returned in {\tt dst}. {\tt dst} is
-c     independent of the computational system  in which the coordinates 
-c     of j and k are given.
-c
-cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
- 
+      subroutine nxtcoll(j,k,image_limit,period,dst,dtauc)
+c Return the squared impact parameter in the pair rest frame and
+c the time of closest approach in the computational frame for each
+c requested image. A zero time indicates no relative trajectory.
       implicit none
-      integer j,k, i
       include 'coms.f'
-      real*8 u1(0:3), u2(0:3), p1(0:3), p2(0:3)
-      real*8 dp(0:3), du(0:3), bt_com(3), bt(3)
-      real*8 du2, dp2, dudp, bt_du, bt_dp, btdr, bt2
-      real*8 dst, gam_com, gam_com2, bt_com2, dtauc
+      integer j,k,i,image_limit,ix,iy,iz
+      real*8 period,dst(-1:1,-1:1,-1:1),dtauc(-1:1,-1:1,-1:1)
+      real*8 p1(0:3),p2(0:3),separation(3),dr(3)
+      real*8 dp(3),du(3),bt_com(3),bt(3)
+      real*8 du2,dp2,dudp,bt_du,bt_dp,btdr,bt2
+      real*8 gam_com,gam_com2,bt_com2
 
-c
-c do some assignments first
-c
-      u1(0) = r0(j)
-      u1(1) = rx(j)
-      u1(2) = ry(j)
-      u1(3) = rz(j)
-      u2(0) = r0(k)
-      u2(1) = rx(k)
-      u2(2) = ry(k)
-      u2(3) = rz(k)
-      
-      p1(0) = sqrt(px(j)**2+py(j)**2+pz(j)**2+fmass(j)**2)
-      p1(1) = px(j)
-      p1(2) = py(j)
-      p1(3) = pz(j)
-      p2(0) = sqrt(px(k)**2+py(k)**2+pz(k)**2+fmass(k)**2)
-      p2(1) = px(k)
-      p2(2) = py(k)
-      p2(3) = pz(k)
-c   
-c -velocity and gamma-factor of the two particle center of momentum 
-c frame (com) measured in the computational system
-c
-      bt_com2 = 0.0d0
-      do 1 i=1,3 
-        bt_com(i) = -((p1(i)+p2(i))/(p1(0)+p2(0)))
-        bt_com2 = bt_com2 + bt_com(i)**2
-    1 continue
-      gam_com = 1.0d0/sqrt(1.0d0-bt_com2)
-      gam_com2 = gam_com**2/(1.0d0+gam_com)
-c
-c calculate some numbers which are needed for the Lorentz-transformation
-c
-      bt_du = 0.0d0
-      bt_dp = 0.0d0
-      do 2 i=1,3 
-        bt_du = bt_du + bt_com(i)*(u1(i) - u2(i))
-        bt_dp = bt_dp + bt_com(i)*(p1(i) - p2(i))
-    2 continue
-c
-c calculate bt_com square and the dotproduct bt_com*(r(j)-r(k)),
-c where the r's are given in the computational frame
-c 
-c perform Lorentz-transformation of relative distance and relative
-c momentum vectors of particles j and k into com-frame 
-c
-c use the resulting 3-vectors du and dp to obtain du and dp squared
-c and the dotproduct du*dp
-c
-      du2  = 0.0d0
-      dp2  = 0.0d0
-      dudp = 0.0d0
-      bt2  = 0.0d0
-      btdr = 0.0d0
-      do 3 i=1,3 
-        bt(i) = p1(i)/p1(0) - p2(i)/p2(0) ! Rechensystem rel. vel.
-        bt2 = bt2 + bt(i)**2
-        btdr = btdr + bt(i)*(u1(i)-u2(i)) ! Rechensystem
-        du(i) = u1(i)-u2(i) + bt_com(i)*
-     *      (gam_com2*bt_du+gam_com*(u1(0)-u2(0)))
-        dp(i) = p1(i)-p2(i) + bt_com(i)*
-     *      (gam_com2*bt_dp+gam_com*(p1(0)-p2(0)))
-        du2  = du2  + du(i)*du(i)
-        dp2  = dp2  + dp(i)*dp(i)
-        dudp = dudp + du(i)*dp(i)
-    3 continue
-c
-c  obtain collision time and impact parameter squared
-c      
-      dtauc = -(btdr/bt2)
-      dst   = du2 - dudp*dudp/dp2
+      separation(1)=rx(j)-rx(k)
+      separation(2)=ry(j)-ry(k)
+      separation(3)=rz(j)-rz(k)
 
+      p1(0)=sqrt(px(j)**2+py(j)**2+pz(j)**2+fmass(j)**2)
+      p1(1)=px(j)
+      p1(2)=py(j)
+      p1(3)=pz(j)
+      p2(0)=sqrt(px(k)**2+py(k)**2+pz(k)**2+fmass(k)**2)
+      p2(1)=px(k)
+      p2(2)=py(k)
+      p2(3)=pz(k)
+
+      if(p1(0).le.0.d0.or.p2(0).le.0.d0) goto 90
+
+c Boost to the pair center of momentum. The boost and relative
+c velocity are the same for every image of this pair.
+      bt_com2=0.d0
+      bt2=0.d0
+      do i=1,3
+         bt_com(i)=-((p1(i)+p2(i))/(p1(0)+p2(0)))
+         bt_com2=bt_com2+bt_com(i)**2
+         bt(i)=p1(i)/p1(0)-p2(i)/p2(0)
+         bt2=bt2+bt(i)**2
+      enddo
+      if(bt2.le.0.d0.or.bt_com2.ge.1.d0) goto 90
+      gam_com=1.d0/sqrt(1.d0-bt_com2)
+      gam_com2=gam_com**2/(1.d0+gam_com)
+
+      bt_dp=0.d0
+      do i=1,3
+         bt_dp=bt_dp+bt_com(i)*(p1(i)-p2(i))
+      enddo
+      dp2=0.d0
+      do i=1,3
+         dp(i)=p1(i)-p2(i)+bt_com(i)*
+     &         (gam_com2*bt_dp+gam_com*(p1(0)-p2(0)))
+         dp2=dp2+dp(i)*dp(i)
+      enddo
+      if(dp2.le.0.d0) goto 90
+
+      do iz=-image_limit,image_limit
+         do iy=-image_limit,image_limit
+            do ix=-image_limit,image_limit
+               dr=separation+period*dble((/ix,iy,iz/))
+               bt_du=0.d0
+               do i=1,3
+                  bt_du=bt_du+bt_com(i)*dr(i)
+               enddo
+               du2=0.d0
+               dudp=0.d0
+               btdr=0.d0
+               do i=1,3
+                  btdr=btdr+bt(i)*dr(i)
+                  du(i)=dr(i)+bt_com(i)*
+     &                  (gam_com2*bt_du+gam_com*(r0(j)-r0(k)))
+                  du2=du2+du(i)*du(i)
+                  dudp=dudp+du(i)*dp(i)
+               enddo
+               dtauc(ix,iy,iz)=-(btdr/bt2)
+               dst(ix,iy,iz)=du2-dudp*dudp/dp2
+            enddo
+         enddo
+      enddo
+      return
+
+ 90   dst=hit_sphere
+      dtauc=0.d0
       end
 
 

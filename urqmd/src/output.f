@@ -13,6 +13,8 @@ c
 c
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 c
+      use, intrinsic :: ieee_arithmetic, only: ieee_value,
+     &                                        ieee_positive_inf
       implicit none
 
       include 'comres.f'
@@ -26,9 +28,9 @@ c
 c
       integer iunit,i,ttime,iu,app,att,zpp,ztt,l
       integer iiunit,isunit, id, pdgid
-      integer timestep,itotcoll,iinelcoll
+      integer timestep,itotcoll,iinelcoll,input_seed
       real*8 sigmatot,ptsigtot,stot,otime
-      real*8 px_,py_,pz_,pmag
+      real*8 px_,py_,pz_,pt_,phi_,eta_
       common /outco2/sigmatot
 
 
@@ -408,7 +410,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
 c determine tag for scatter-input or decay-input
 c and store entry channel in temporary observables
-      bdum=paulibl(ind1,cdens,-1000)
+      bdum=paulibl(ind1,cdens,-1000.d0)
       tsqrts=sqrts
       tstot=stot
       tsigpart=sigpart
@@ -433,7 +435,7 @@ c and store entry channel in temporary observables
       if(ind2.le.0) then
          nin=1
       elseif(ind2.gt.0) then
-         bdum=paulibl(ind2,cdens_,-1000)
+         bdum=paulibl(ind2,cdens_,-1000.d0)
          cdens=5d-1*(cdens+cdens_)
          nin=2
          tind(2)=ind2
@@ -934,12 +936,18 @@ c particle ID, charge, mass, pT, phi, eta
       do 544 i=1,npart
          id = pdgid(ityp(i), iso3(i))
          px_ = px(i) + ffermpx(i)
-         py_ = py(i) + ffermpx(i)
-         pz_ = pz(i) + ffermpx(i)
-         pmag = sqrt(px_*px_ + py_*py_ + pz_*pz_)
-         write(30,956) id, charge(i), fmass(i),
-     .        sqrt(px_*px_ + py_*py_), atan2(py_, px_),
-     .        0.5*log((pmag+pz_)/(pmag-pz_))
+         py_ = py(i) + ffermpy(i)
+         pz_ = pz(i) + ffermpz(i)
+         pt_ = hypot(px_,py_)
+         phi_=0.d0
+         eta_=0.d0
+         if(pt_.gt.0.d0) then
+            phi_=atan2(py_,px_)
+            eta_=asinh(pz_/pt_)
+         elseif(pz_.ne.0.d0) then
+            eta_=sign(ieee_value(0.d0,ieee_positive_inf),pz_)
+         endif
+         write(30,956) id, charge(i), fmass(i),pt_,phi_,eta_
  544  continue
 
 
@@ -956,7 +964,8 @@ c     read event header
       read(10,305) abt,betann,betatar,betapro
       read(10,304) ae,bimp,bmin,bdist,aee,sigmatot
       read(10,303) ah,eos,aj,ebeam,al,ecm,am,pbeam
-      read(10,302) af,event,ag,ranseed,ag2,ai,ttime,ak,otime
+c The seed in the event header belongs to the previous simulation.
+      read(10,302) af,event,ag,input_seed,ag2,ai,ttime,ak,otime
 C read unspecified number of lines with CTOptions (no more lines than
 C possible; since 15 CTOs per line and no more than numcto options,
 C there cannot be more than numcto/15+1 lines (note that numcto/15 is a
@@ -986,12 +995,22 @@ C read next line for next iteration of loop.
         read(10,'(A)') line
       enddo
 C if we got out of the loop, we might have a box header at hand.
+      boxflag=0
+      mbox=0
+      mbflag=0
       if (line(1:3).eq.'box') then
         boxflag = 1
         ! box header with length, energy, flags and number of particle
         ! specification lines to follow.
         read(line,504) abox1, lbox, abox2, edens, abox3, solid, abox4,
      1                 para, abox5, mbox
+        if(lbox.le.0.d0.or.mbox.lt.1.or.mbox.gt.bptmax) then
+           write(0,*) 'Invalid box geometry in unit 14 event ',event
+           stop 1
+        endif
+        lboxhalbe=lbox/2.d0
+        lboxd=2.d0*lbox
+        mbflag=2
         read(10,505) aboxhead
         do l=1, mbox
          ! read from line

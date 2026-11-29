@@ -337,7 +337,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
 c     functions:
 
-      real*8 pcms
+      real*8 pcms,collision_midpoint
       common /scatcomr/rstringx,rstringy,rstringz,tstring,
      &                rpott,rpotx,rpoty,rpotz,
      &                pzi1,pzi2,pxi1,pxi2,pyi1,pyi2,
@@ -392,14 +392,14 @@ c
       if(nstring2.eq.0) then
 c     store average  time and position of particles (only one part/string coming out...)
          tstring(1)=(r0(ind1)+r0(ind2))/2. 
-         rstringx(1)=(rx(ind1)+rx(ind2))/2.
-         rstringy(1)=(ry(ind1)+ry(ind2))/2.
-         rstringz(1)=(rz(ind1)+rz(ind2))/2.
+         rstringx(1)=collision_midpoint(rx(ind1),rx(ind2))
+         rstringy(1)=collision_midpoint(ry(ind1),ry(ind2))
+         rstringz(1)=collision_midpoint(rz(ind1),rz(ind2))
 c     do the same for the MD trajectories
          rpott(1)=(r0_t(ind1)+r0_t(ind2))/2.
-         rpotx(1)=(rx_t(ind1)+rx_t(ind2))/2.
-         rpoty(1)=(ry_t(ind1)+ry_t(ind2))/2.
-         rpotz(1)=(rz_t(ind1)+rz_t(ind2))/2.
+         rpotx(1)=collision_midpoint(rx_t(ind1),rx_t(ind2))
+         rpoty(1)=collision_midpoint(ry_t(ind1),ry_t(ind2))
+         rpotz(1)=collision_midpoint(rz_t(ind1),rz_t(ind2))
 
          pnnout=pnn
 
@@ -641,9 +641,9 @@ c
 
 c     store average  time and position of particles 
          tstring(1)=(r0(ind1)+r0(ind2))/2.
-         rstringx(1)=(rx(ind1)+rx(ind2))/2.
-         rstringy(1)=(ry(ind1)+ry(ind2))/2.
-         rstringz(1)=(rz(ind1)+rz(ind2))/2.
+         rstringx(1)=collision_midpoint(rx(ind1),rx(ind2))
+         rstringy(1)=collision_midpoint(ry(ind1),ry(ind2))
+         rstringz(1)=collision_midpoint(rz(ind1),rz(ind2))
 
          tstring(2)=tstring(1) 
          rstringx(2)=rstringx(1)
@@ -652,9 +652,9 @@ c     store average  time and position of particles
 
 c     do likewise for MD trajectories
          rpott(1)=(r0_t(ind1)+r0_t(ind2))/2.
-         rpotx(1)=(rx_t(ind1)+rx_t(ind2))/2.
-         rpoty(1)=(ry_t(ind1)+ry_t(ind2))/2.
-         rpotz(1)=(rz_t(ind1)+rz_t(ind2))/2.
+         rpotx(1)=collision_midpoint(rx_t(ind1),rx_t(ind2))
+         rpoty(1)=collision_midpoint(ry_t(ind1),ry_t(ind2))
+         rpotz(1)=collision_midpoint(rz_t(ind1),rz_t(ind2))
          rpott(2)=rpott(1)
          rpotx(2)=rpotx(1)
          rpoty(2)=rpoty(1)
@@ -897,7 +897,7 @@ c     loop over all baryons in exit-channel
             ikill1=0
             ikill2=0
 c     call to Pauli-Blocker
-            if(paulibl(inew(i),colldens,-1000)) then
+            if(paulibl(inew(i),colldens,-1000.d0)) then
 c     pauli-blocked collision, restore information and return
 
 c     first delete unnecessary slots
@@ -979,7 +979,7 @@ c     fill the rest of the slot
 
 c     in case the Pauli-Blocker was not called, do it now in order to 
 c     get the baryon density at the interaction point, colldens
-      if(dnscall) dnsdum=paulibl(inew(1),colldens,-1000)
+      if(dnscall) dnsdum=paulibl(inew(1),colldens,-1000.d0)
 
 c     write rest of the quantum numbers to global vectors
       do 312 i=1,nexit
