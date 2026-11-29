@@ -18,6 +18,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 c
       implicit none
       include 'coms.f'
+      include 'freezeout.f'
 c
       integer ind,itag,islot,j
       integer lstcollt(2),ncollt(2)
@@ -29,6 +30,7 @@ c     origint(2),uidt(2)
      @     xtotfact(2),tformt(2),p0tdt(2,2),pxtdt(2,2),pytdt(2,2),
      @     pztdt(2,2),fmasstdt(2,2)
       integer ityptdt(2,2),iso3tdt(2,2)
+      real*8 freezeout_snapshot(8,2)
       save
 c
       if(ind.eq.0) return
@@ -63,6 +65,9 @@ cpot
          uidt(islot)=uid(ind)
          xtotfact(islot)=xtotfac(ind)
          tformt(islot)=tform(ind)
+         freezeout_snapshot(:,islot)=(/frr0(ind),frrx(ind),frry(ind),
+     &                          frrz(ind),frp0(ind),frpx(ind),frpy(ind),
+     &                          frpz(ind)/)
 ctd
          do 11 j=1,2
             p0tdt(j,islot)=p0td(j,ind)
@@ -103,6 +108,14 @@ cpot
          uid(ind)=uidt(islot)
          xtotfac(ind)=xtotfact(islot)
          tform(ind)=tformt(islot)
+         frr0(ind)=freezeout_snapshot(1,islot)
+         frrx(ind)=freezeout_snapshot(2,islot)
+         frry(ind)=freezeout_snapshot(3,islot)
+         frrz(ind)=freezeout_snapshot(4,islot)
+         frp0(ind)=freezeout_snapshot(5,islot)
+         frpx(ind)=freezeout_snapshot(6,islot)
+         frpy(ind)=freezeout_snapshot(7,islot)
+         frpz(ind)=freezeout_snapshot(8,islot)
 ctd
          do 12 j=1,2
             p0td(j,ind)=p0tdt(j,islot)

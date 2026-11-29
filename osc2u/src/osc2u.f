@@ -231,7 +231,7 @@ c standard particle information vector
 cLHC 201  format(9e24.16,i11,2i3,i9,i5,i4)
 
 c special output for cto40 (restart of old event)
- 210  format(9e16.8,i11,2i3,i9,i5,i10,3e16.8,i8)
+ 210  format(9e16.8,i11,2i3,i9,i5,i10,3e16.8,i8,4e16.8)
 
 c collsision stats for file14
  202  format(8i8)
@@ -325,7 +325,8 @@ c now write particle-output
      @        pz(i),fmass(i),
      @        ityp(i),iso3(i),charge(i),
      @        lstcoll(i),ncoll(i),origin(i),
-     @        dectime(i),tform(i),xtotfac(i)
+     @        dectime(i),tform(i),xtotfac(i),0,
+     @        frr0(i),frrx(i),frry(i),frrz(i)
 
  31   continue
 

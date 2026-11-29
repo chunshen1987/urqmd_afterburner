@@ -29,8 +29,10 @@ c
       integer iunit,i,ttime,iu,app,att,zpp,ztt,l
       integer iiunit,isunit, id, pdgid
       integer timestep,itotcoll,iinelcoll,input_seed
+      integer input_version,input_uid,ios
       real*8 sigmatot,ptsigtot,stot,otime
       real*8 px_,py_,pz_,pt_,phi_,eta_
+      real*8 last_position(4),production_dt
       common /outco2/sigmatot
 
 
@@ -47,6 +49,8 @@ c
       character*9 ag2
       character*1 add
       character*171 apa14,apa15,apav,line
+      character*512 particle_line
+      character*96 position_fields
       character*2 apa,aop
       character*35 aboxhead
 
@@ -107,9 +111,10 @@ c standard particle information vector
  201  format(9e16.8,i11,2i3,i9,i5,i4)
 cLHC 201  format(9e24.16,i11,2i3,i9,i5,i4)
 
-c special output for cto40 (restart of old event)
- 210  format(9e16.8,i11,2i3,i9,i5,i10,3e16.8,i8)
-cLHC 210  format(9e24.16,i11,2i3,i9,i5,i10,3e24.16,i8)
+c Extended unit 14 record with optional trailing production position.
+ 210  format(9e16.8,i11,2i3,i9,i5,i10,3e16.8,i8,a)
+cLHC 210  format(9e24.16,i11,2i3,i9,i5,i10,3e24.16,i8,a)
+ 211  format(4e16.8)
 
 c special output for mmaker
  203  format(9e16.8,i5,2i3,i6,i5,i4,i5,2e16.8)
@@ -323,12 +328,18 @@ c write spectators
  13      continue
       else
          do 31 i=1,npart
+            position_fields=' '
+            if(CTOption(40).ne.0.and.ncoll(i).eq.0) then
+               write(position_fields,211) frr0(i),frrx(i),frry(i),
+     &                                    frrz(i)
+            endif
             write(iou(14),210) r0(i),rx(i),ry(i),rz(i),p0(i),
      @           px(i)+ffermpx(i),py(i)+ffermpy(i),
      @           pz(i)+ffermpz(i),fmass(i),
      @           ityp(i),iso3(i),charge(i),
      @           lstcoll(i),ncoll(i),origin(i),
-     @           dectime(i),tform(i),xtotfac(i),uid(i)
+     @           dectime(i),tform(i),xtotfac(i),uid(i),
+     @           trim(position_fields)
  31      continue
       endif
 c 
@@ -372,12 +383,16 @@ c write spectators
 
       do 90 i=1,npart
          if(ncoll(i).eq.0) then
+            last_position=(/r0(i),rx(i),ry(i),rz(i)/)
+            if(CTOption(40).ne.0) then
+               last_position=(/frr0(i),frrx(i),frry(i),frrz(i)/)
+            endif
             write(iou(13),213) r0(i),rx(i),ry(i),rz(i),p0(i),
      @           px(i)+ffermpx(i),py(i)+ffermpy(i),
      @           pz(i)+ffermpz(i),fmass(i),
      @           ityp(i),iso3(i),charge(i),
      @           lstcoll(i),ncoll(i),mod(origin(i),100),
-     @           r0(i),rx(i),ry(i),rz(i),p0(i),px(i)+ffermpx(i),
+     @           last_position,p0(i),px(i)+ffermpx(i),
      @           py(i)+ffermpy(i),pz(i)+ffermpz(i)
          else
             write(iou(13),213) r0(i),rx(i),ry(i),rz(i),p0(i),
@@ -957,8 +972,12 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
       entry getoldevent
 
 c     read event header
-      read(10,*,end=666) 
-     @ aa
+      do
+         read(10,'(A)',end=666) line
+         if(line.ne.' ') exit
+      enddo
+      read(line,101,iostat=ios) aa,input_version
+      if(ios.ne.0) input_version=0
 
       read(10,301) ac,pds, App, Zpp, ad,tds, Att, Ztt,add       
       read(10,305) abt,betann,betatar,betapro
@@ -1074,11 +1093,33 @@ c      timestep=dble(ttime)/dtimestep
 c now read particle-output
       nbar=0
       do 39 i=1,npart
-         read(10,210) r0(i),rx(i),ry(i),rz(i),p0(i),
+         read(10,'(A)') particle_line
+         read(particle_line,210) r0(i),rx(i),ry(i),rz(i),p0(i),
      @        px(i),py(i),pz(i),fmass(i),
      @        ityp(i),iso3(i),charge(i),
      @        lstcoll(i),ncoll(i),origin(i),
-     @        dectime(i),tform(i),xtotfac(i)
+     @        dectime(i),tform(i),xtotfac(i),input_uid,position_fields
+c Save the production point separately from the transport coordinates.
+         last_position=(/r0(i),rx(i),ry(i),rz(i)/)
+         if(position_fields.ne.' ') then
+            read(position_fields,*,iostat=ios) last_position
+            if(ios.ne.0) last_position=(/r0(i),rx(i),ry(i),rz(i)/)
+         elseif(input_version.eq.10000.and.origin(i).eq.99.and.
+     &          ncoll(i).eq.0.and.r0(i).eq.0.d0.and.p0(i).gt.0.d0
+     &          .and.tform(i).gt.r0(i)) then
+c Legacy osc2u used the formation field for the hadronization time.
+            production_dt=(tform(i)-r0(i))/p0(i)
+            last_position=(/tform(i),rx(i)+px(i)*production_dt,
+     &             ry(i)+py(i)*production_dt,rz(i)+pz(i)*production_dt/)
+         endif
+         frr0(i)=last_position(1)
+         frrx(i)=last_position(2)
+         frry(i)=last_position(3)
+         frrz(i)=last_position(4)
+         frp0(i)=p0(i)
+         frpx(i)=px(i)
+         frpy(i)=py(i)
+         frpz(i)=pz(i)
       if(abs(ityp(i)).le.maxbar)nbar=nbar+1
  39   continue
       nmes=npart-nbar

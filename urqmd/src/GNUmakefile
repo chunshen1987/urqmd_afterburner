@@ -113,7 +113,7 @@ $(OBJDIR)/output.o:    boxinc.f coms.f comres.f freezeout.f inputs.f newpart.f \
                        options.f outcom.f
 $(OBJDIR)/paulibl.o:   coms.f comres.f options.f
 $(OBJDIR)/proppot.o:   boxinc.f coms.f options.f
-$(OBJDIR)/saveinfo.o:  coms.f
+$(OBJDIR)/saveinfo.o:  coms.f freezeout.f
 $(OBJDIR)/scatter.o:   boxinc.f coms.f comres.f freezeout.f newpart.f options.f
 $(OBJDIR)/siglookup.o: comres.f
 $(OBJDIR)/string.o:    comres.f comstr.f options.f
