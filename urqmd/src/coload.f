@@ -135,8 +135,8 @@ C
       include 'options.f'
       include 'colltab.f'
 
-c     shrink collision tables in case 80% load to counter possible overflow
-       if(dble(nct)/ncollmax.ge.0.8) call collshrink
+c Compact only when there are processed entries to remove.
+       if(actcol.gt.1.and.dble(nct)/ncollmax.ge.0.8) call collshrink
 
 c
 c     set k to current collision/decay (which has already been performed and
@@ -227,20 +227,9 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       include 'coms.f'
       include 'colltab.f'
 
-c     reset number of collisions in table and current collision pointer
+c Only slots 1 through nct are live. ctset fills every inserted slot.
       nct = 0
       actcol = 0
-
-c reset all collision arrays
-      do 10 i=1,ncollmax
-         cttime(i)=0.d0
-         ctsqrts(i)=0.d0
-         ctsigtot(i)=0.d0
-         cti1(i)=0
-         cti2(i)=0
-         ctvalid(i)=.false.
-         ctcolfluc(i)=1.d0
- 10   continue
 
 c     outer loop over all particles
       do 20 i=1,npart
@@ -403,7 +392,8 @@ c    accordingly)
 
 c Check all neighboring images in a periodic box. Each image has
 c its own closest-approach time and hence its own formation factors.
-               call nxtcoll(i,j,image_limit,period,distances,times)
+               call nxtcoll(i,j,image_limit,period,tmin,
+     &                      distances,times)
                pair_ready=.false.
                do iz=-image_limit,image_limit
                   do iy=-image_limit,image_limit
@@ -484,6 +474,7 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
        real*8 t,s,sig,cfac
        include 'colltab.f'
        integer k,tfound,ncoll1
+       logical duplicate
 
        ncoll1 = nct + 1
        tfound = ncoll1
@@ -498,18 +489,20 @@ c     entry BOTH terms are true, for all later times the first
 c     term is false in order not to overwrite the value of tfound
  101   continue
 
-c make sure that collision is not already listed in the table
-       if (.not.(t.eq.cttime(tfound).and.(i.eq.cti1(tfound).and.
-     &      j.eq.cti2(tfound).or.i.eq.cti2(tfound).and.
-     &      j.eq.cti1(tfound)))) then
-c then create slot for  new entry 
+c An append position can hold data from an earlier table.
+       duplicate=.false.
+       if (tfound.le.nct) then
+          duplicate=t.eq.cttime(tfound).and.
+     &       ((i.eq.cti1(tfound).and.j.eq.cti2(tfound)).or.
+     &        (i.eq.cti2(tfound).and.j.eq.cti1(tfound)))
+       endif
+       if (.not.duplicate) then
+             if (nct.ge.ncollmax) then
+                write(*,*)'(E) Collision table too small.'
+                write(*,*)'Increase ncollmax in colltab.f'
+                stop 137
+             endif
              do 102 k=nct,tfound,-1
-c.. take care of array bounds
-                if ((k+1).ge.ncollmax) then
-                   write(*,*)'(E) Collision table too small.'
-                   write(*,*)'Increase ncollmax in colltab.f'
-                   stop 137
-                end if
                 cttime(k+1) = cttime(k)
                 ctsqrts(k+1) = ctsqrts(k)
                 ctsigtot(k+1) = ctsigtot(k)
@@ -623,10 +616,11 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
 
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-      subroutine nxtcoll(j,k,image_limit,period,dst,dtauc)
+      subroutine nxtcoll(j,k,image_limit,period,tmax,dst,dtauc)
 c Return the squared impact parameter in the pair rest frame and
 c the time of closest approach in the computational frame for each
-c requested image. A zero time indicates no relative trajectory.
+c requested image. For a single image, skip the boost if its time
+c is outside the open interval (0,tmax).
       implicit none
       include 'coms.f'
       integer j,k,i,image_limit,ix,iy,iz
@@ -634,7 +628,7 @@ c requested image. A zero time indicates no relative trajectory.
       real*8 p1(0:3),p2(0:3),separation(3),dr(3)
       real*8 dp(3),du(3),bt_com(3),bt(3)
       real*8 du2,dp2,dudp,bt_du,bt_dp,btdr,bt2
-      real*8 gam_com,gam_com2,bt_com2
+      real*8 gam_com,gam_com2,bt_com2,tmax,primary_time
 
       separation(1)=rx(j)-rx(k)
       separation(2)=ry(j)-ry(k)
@@ -651,17 +645,33 @@ c requested image. A zero time indicates no relative trajectory.
 
       if(p1(0).le.0.d0.or.p2(0).le.0.d0) goto 90
 
-c Boost to the pair center of momentum. The boost and relative
-c velocity are the same for every image of this pair.
-      bt_com2=0.d0
+c The time test uses the relative velocity in the computational frame.
       bt2=0.d0
       do i=1,3
-         bt_com(i)=-((p1(i)+p2(i))/(p1(0)+p2(0)))
-         bt_com2=bt_com2+bt_com(i)**2
          bt(i)=p1(i)/p1(0)-p2(i)/p2(0)
          bt2=bt2+bt(i)**2
       enddo
-      if(bt2.le.0.d0.or.bt_com2.ge.1.d0) goto 90
+      if(bt2.le.0.d0) goto 90
+      if(image_limit.eq.0) then
+         btdr=0.d0
+         do i=1,3
+            btdr=btdr+bt(i)*separation(i)
+         enddo
+         primary_time=-(btdr/bt2)
+         if(.not.(primary_time.gt.0.d0.and.primary_time.lt.tmax)) then
+            dst(0,0,0)=hit_sphere
+            dtauc(0,0,0)=primary_time
+            return
+         endif
+      endif
+
+c The pair center-of-momentum boost is shared by all periodic images.
+      bt_com2=0.d0
+      do i=1,3
+         bt_com(i)=-((p1(i)+p2(i))/(p1(0)+p2(0)))
+         bt_com2=bt_com2+bt_com(i)**2
+      enddo
+      if(bt_com2.ge.1.d0) goto 90
       gam_com=1.d0/sqrt(1.d0-bt_com2)
       gam_com2=gam_com**2/(1.d0+gam_com)
 

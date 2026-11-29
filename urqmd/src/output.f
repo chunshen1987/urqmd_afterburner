@@ -423,9 +423,10 @@ cinput        sigpart   : partial cross section
 c
 CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
-c determine tag for scatter-input or decay-input
-c and store entry channel in temporary observables
-      bdum=paulibl(ind1,cdens,-1000.d0)
+c Only the unit 15 and OSCAR 99A collision records use this density.
+      if(.not.(bf15.and.bf20))
+     &   bdum=paulibl(ind1,cdens,-1000.d0)
+c Store the incoming channel for the collision writers.
       tsqrts=sqrts
       tstot=stot
       tsigpart=sigpart
@@ -450,8 +451,10 @@ c and store entry channel in temporary observables
       if(ind2.le.0) then
          nin=1
       elseif(ind2.gt.0) then
-         bdum=paulibl(ind2,cdens_,-1000.d0)
-         cdens=5d-1*(cdens+cdens_)
+         if(.not.(bf15.and.bf20)) then
+            bdum=paulibl(ind2,cdens_,-1000.d0)
+            cdens=5d-1*(cdens+cdens_)
+         endif
          nin=2
          tind(2)=ind2
          tr0(2)=r0(ind2)
