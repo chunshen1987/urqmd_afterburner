@@ -1,5 +1,7 @@
 all	: osc2u.e urqmd.e
 
+.PHONY: all osc2u.e urqmd.e clean distclean
+
 osc2u.e:
 	$(MAKE) -C osc2u
 

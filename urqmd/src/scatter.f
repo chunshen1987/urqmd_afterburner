@@ -1310,8 +1310,9 @@ C...ROTATE
         ROT(3,1)=-SIN(THE)
         ROT(3,2)=0.
         ROT(3,3)=COS(THE)
-        DO 108 J=1,3
- 108       P(J)=ROT(J,1)*P1+ROT(J,2)*P2+ROT(J,3)*P3
+        DO J=1,3
+           P(J)=ROT(J,1)*P1+ROT(J,2)*P2+ROT(J,3)*P3
+        ENDDO
         p(4)=p4
       else
         p(1)=p1

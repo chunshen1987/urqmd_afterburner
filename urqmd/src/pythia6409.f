@@ -9781,8 +9781,9 @@ C...Read out process
  
 C...Restore information for low-pT processes
       IF(ISUB.EQ.95.AND.MINT(57).GE.1) THEN
-        DO 100 J=41,66
-  100   VINT(J)=VINTSV(J)
+        DO J=41,66
+          VINT(J)=VINTSV(J)
+        ENDDO
       ENDIF
  
 C...Convert H' or A process into equivalent H one
@@ -50935,10 +50936,9 @@ C...Integral from x to y of 1/(t-a) dt.
  
       IF(PYXXZ6.LT.0D0) THEN
         WRITE(MSTU(11),*) ' NEGATIVE WT IN PYXXZ6 '
-        WRITE(MSTU(11),*) XXc(1),XXc(2),XXc(3),XXc(4)
-        WRITE(MSTU(11),*) (XXc(I),I=5,8)
-        WRITE(MSTU(11),*) (XXc(I),I=9,12)
-        WRITE(MSTU(11),*) (XXc(I),I=13,16)
+        WRITE(MSTU(11),*) (XXC(I),I=1,4)
+        WRITE(MSTU(11),*) (XXC(I),I=5,8)
+        WRITE(MSTU(11),*) (XXC(I),I=9,SIZE(XXC))
         WRITE(MSTU(11),*) WW,WF1,WF2,WFL1,WFL2
         WRITE(MSTU(11),*) S23MIN,S23MAX
         PYXXZ6=0D0
@@ -52827,12 +52827,13 @@ C     .......... ALL ROOTS FOUND.  BACKSUBSTITUTE TO FIND
 C                VECTORS OF UPPER TRIANGULAR FORM ..........
   430 NORM = 0.0D0
 C
-      DO 440 I = 1, N
+      DO I = 1, N
 C
-         DO 440 J = I, N
+         DO J = I, N
             TR = DABS(HR(I,J)) + DABS(HI(I,J))
             IF (TR .GT. NORM) NORM = TR
-  440 CONTINUE
+         ENDDO
+      ENDDO
 C
       IF (N .EQ. 1 .OR. NORM .EQ. 0.0D0) GOTO 560
 C     .......... FOR EN=N STEP -1 UNTIL 2 DO -- ..........
@@ -52893,11 +52894,11 @@ C
 C     .......... MULTIPLY BY TRANSFORMATION MATRIX TO GIVE
 C                VECTORS OF ORIGINAL FULL MATRIX.
 C                FOR J=N STEP -1 UNTIL LOW DO -- ..........
-      DO 540 JJ = LOW, N
+      DO JJ = LOW, N
          J = N + LOW - JJ
          M = MIN0(J,IGH)
 C
-         DO 540 I = LOW, IGH
+         DO I = LOW, IGH
             ZZR = 0.0D0
             ZZI = 0.0D0
 C
@@ -52908,7 +52909,8 @@ C
 C
             ZR(I,J) = ZZR
             ZI(I,J) = ZZI
-  540 CONTINUE
+         ENDDO
+      ENDDO
 C
       GOTO 560
 C     .......... SET ERROR -- ALL EIGENVALUES HAVE NOT
@@ -53121,8 +53123,9 @@ C
          GOTO 100
   210 CONTINUE
 C     .......... NOW BALANCE THE SUBMATRIX IN ROWS K TO L ..........
-      DO 220 I = K, L
-  220 SCALE(I) = 1.0D0
+      DO I = K, L
+         SCALE(I) = 1.0D0
+      ENDDO
 C     .......... ITERATIVE LOOP FOR NORM REDUCTION ..........
   230 NOCONV = .FALSE.
 C
@@ -53327,8 +53330,9 @@ C
          ORTI(M) = 0.0D0
          SCALE = 0.0D0
 C     .......... SCALE COLUMN (ALGOL TOL THEN NOT NEEDED) ..........
-         DO 100 I = M, IGH
-  100    SCALE = SCALE + DABS(AR(I,M-1)) + DABS(AI(I,M-1))
+         DO I = M, IGH
+            SCALE = SCALE + DABS(AR(I,M-1)) + DABS(AI(I,M-1))
+         ENDDO
 C
          IF (SCALE .EQ. 0.0D0) GOTO 200
          MP = M + IGH

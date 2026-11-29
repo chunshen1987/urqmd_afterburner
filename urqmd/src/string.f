@@ -306,13 +306,15 @@ c.. nrep=number of tries to break string
 102   CONTINUE
       IFL(1)=IFL1
       IFL(2)=IFL2
-      DO 110 J=1,2
- 110  W(J)=AMSTR
-      DO 120 J=1,2
-      PX1L(J)=0.
-      PY1L(J)=0.
-      PX1(J)=0.
- 120  PY1(J)=0.
+      DO J=1,2
+         W(J)=AMSTR
+      ENDDO
+      DO J=1,2
+         PX1L(J)=0.
+         PY1L(J)=0.
+         PX1(J)=0.
+         PY1(J)=0.
+      ENDDO
 C  WILL THERE BE ONLY ONE BREAK OR NOT ?
       SPINT=.TRUE.
       KSPIN=1
@@ -579,9 +581,10 @@ C------------------------------------------------------C
       DO 1286 J=N1,N2
       P3S=0.
       ES=0.
-      DO 1287 L=N1,J
-      P3S=P3S+PPTCL(3,L)
-1287  ES=ES+PPTCL(4,L)
+      DO L=N1,J
+         P3S=P3S+PPTCL(3,L)
+         ES=ES+PPTCL(4,L)
+      ENDDO
 c.. TI is the formation time of the particle
 c.. ZI is the z coordinate
       TI=(AMSTR-2.*P3S)/(2.*XAP)
@@ -610,9 +613,10 @@ C------------------------------------------------------C
       ES=0.
       NJ=J-1
       IF(NJ.EQ.0) GO TO 289
-      DO 287 L=N1,NJ
-      P3S=P3S+PPTCL(3,L)
- 287  ES=ES+PPTCL(4,L)
+      DO L=N1,NJ
+         P3S=P3S+PPTCL(3,L)
+         ES=ES+PPTCL(4,L)
+      ENDDO
 c.. TI is the formation time of the particle
 c.. ZI is the z coordinate
  289  TI=(AMSTR-2.*P3S+PPTCL(4,J)-PPTCL(3,J))/(2.*XAP)
@@ -1053,8 +1057,9 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       LOGICAL BACK
       L=1
       IF(BACK) L=-1
-      DO 3 I=1,3
-3     VD(I)=V(I)
+      DO I=1,3
+         VD(I)=V(I)
+      ENDDO
       VVD=VD(1)*VD(1)+VD(2)*VD(2)+VD(3)*VD(3)
       GAD=1.D0/DSQRT(DABS(1.D0-VVD))
       GA=GAD

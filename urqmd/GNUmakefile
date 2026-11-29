@@ -1,9 +1,14 @@
 all	: urqmd.e
 
-urqmd.e:
-	$(MAKE) -C src
-	cp -f src/urqmd.e ./
-	$(MAKE) -C src distclean
+.PHONY: all clean distclean FORCE
+
+urqmd.e: src/urqmd.e
+	cp -f $< $@
+
+src/urqmd.e: FORCE
+	$(MAKE) -C src all
+
+FORCE:
 
 clean:
 	$(MAKE) -C src clean

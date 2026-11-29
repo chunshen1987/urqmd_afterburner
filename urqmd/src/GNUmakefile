@@ -3,23 +3,28 @@
 #  Updated to compile UrQMD 3.4
 # ===========================================================================
 ##
-##  Environments :	MAIN	= 	main sourcefile		[uqmd.f]
-##			TYPE	=	operating system	['uname']
-##                      LINK    =       linking additional libraries
+##  Build variables
+##    FC      Fortran compiler [gfortran]
+##    FFLAGS  Fortran compiler flags [-O3]
+##    MAIN    executable name [urqmd.e]
 ##
 ##  Usage : 	(g)make	[all]		compile the whole project		
 ##			install		make all and copy binary to $INSTPATH
-##			clean		remove objectfiles in obj_$TYPE 
+##			clean		remove object files
 ##			distclean	remove all objectsfiles and binaries
 ##  
 
 
 # ----------------------------------------- 
 
-FFLAGS = -O3 -cpp
-RM		=	rm -f
-O               =       .o
-LDFLAGS         =       $(FFLAGS)
+.DEFAULT_GOAL := all
+
+ifeq ($(origin FC), default)
+FC = gfortran
+endif
+FC ?= gfortran
+FFLAGS ?= -O3
+
 SYSTEMFILES     =       $(SRCGNU)
 
 
@@ -38,41 +43,42 @@ SRC =   addpart.f angdis.f anndec.f bessel.f blockres.f boxprg.f cascinit.f colo
 # -------------------------------------------------
 
 OBJDIR		=	obj
-SRCFILES 	= 	$(SRC) $(INC) $(SYSTEMFILES) GNUmakefile
-OBJECTS		=	$(addprefix $(OBJDIR)/, $(addsuffix $O, \
+OBJECTS		=	$(addprefix $(OBJDIR)/, $(addsuffix .o, \
 			$(basename $(SRC) $(SYSTEMFILES))))
 TARGET		=	$(MAIN)
 INSTPATH	=	..
 
 # --------------- Pattern rules -------------------
 
-$(OBJDIR)/%.o: %.f*
+$(OBJDIR)/%.o: %.f GNUmakefile | $(OBJDIR)
 	$(FC) $(FFLAGS) -c $< -o $@
 
-%.f:
-	if [ -f $@ ] ; then touch $@ ; else false ; fi
+$(OBJDIR)/%.o: %.f90 GNUmakefile | $(OBJDIR)
+	$(FC) $(FFLAGS) -c $< -o $@
 
 # -------------------------------------------------
 
-.PHONY:		all mkobjdir clean distclean install
+.PHONY:		all help mkobjdir clean distclean install
 
-all:		mkobjdir $(TARGET)
+all:		$(TARGET)
 
 help:
 		@grep '^##' GNUmakefile
 
-mkobjdir:	
-		-@mkdir -p $(OBJDIR)
+mkobjdir:	$(OBJDIR)
 
-$(TARGET):	$(OBJECTS)	
-		$(FC) $(OBJECTS) $(LIBS) $(LDFLAGS) -o $(TARGET)
+$(OBJDIR):
+	mkdir -p $@
 
-clean:		
-		-rm $(OBJECTS)
+$(TARGET):	$(OBJECTS)
+	$(FC) $(FFLAGS) $(LDFLAGS) -o $@ $(OBJECTS) $(LIBS)
 
-distclean:	
-		-rm $(TARGET)
-		-rm -r obj*
+clean:
+	$(RM) $(OBJECTS)
+
+distclean:
+	$(RM) $(TARGET)
+	$(RM) -r $(OBJDIR)
 
 install:	$(TARGET)
 		cp $(TARGET) $(INSTPATH)/$(basename $(TARGET))
@@ -92,8 +98,10 @@ $(OBJDIR)/dectim.o:    coms.f colltab.f options.f
 $(OBJDIR)/delpart.o:   coms.f comres.f freezeout.f options.f newpart.f
 $(OBJDIR)/detbal.o:    coms.f comres.f comwid.f newpart.f options.f
 $(OBJDIR)/dwidth.o:    coms.f comres.f comwid.f options.f
+$(OBJDIR)/error.o:     inputs.f
 $(OBJDIR)/getmass.o:   comnorm.f comres.f
 $(OBJDIR)/getspin.o:   comres.f
+$(OBJDIR)/gnuranf.o:   coms.f
 $(OBJDIR)/init.o:      boxinc.f colltab.f coms.f comres.f freezeout.f inputs.f \
                        newpart.f options.f
 $(OBJDIR)/input.o:     boxinc.f coms.f comres.f inputs.f options.f
@@ -102,7 +110,7 @@ $(OBJDIR)/iso.o:       comres.f newpart.f
 $(OBJDIR)/jdecay2.o:   newpart.f
 $(OBJDIR)/make22.o:    comres.f coms.f comwid.f newpart.f options.f
 $(OBJDIR)/output.o:    boxinc.f coms.f comres.f freezeout.f inputs.f newpart.f \
-                       options.f
+                       options.f outcom.f
 $(OBJDIR)/paulibl.o:   coms.f comres.f options.f
 $(OBJDIR)/proppot.o:   boxinc.f coms.f options.f
 $(OBJDIR)/saveinfo.o:  coms.f
@@ -110,6 +118,7 @@ $(OBJDIR)/scatter.o:   boxinc.f coms.f comres.f freezeout.f newpart.f options.f
 $(OBJDIR)/siglookup.o: comres.f
 $(OBJDIR)/string.o:    comres.f comstr.f options.f
 $(OBJDIR)/tabinit.o:   comres.f comwid.f
-$(OBJDIR)/$(MAIN).o:   boxinc.f colltab.f coms.f comres.f inputs.f newpart.f \
+$(OBJDIR)/upmerge.o:   newpart.f options.f
+$(OBJDIR)/urqmd.o:     boxinc.f colltab.f coms.f comres.f inputs.f newpart.f \
                        options.f
 $(OBJDIR)/whichres.o:  comres.f options.f

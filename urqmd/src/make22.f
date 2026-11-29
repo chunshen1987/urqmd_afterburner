@@ -543,9 +543,10 @@ c the boost parameters have to be calculated:
          b2=2.*e*pcms(e,ms1,ms2)/(e**2-ms1**2+ms2**2)
          ba1(3)=+b1
          ba2(3)=-b2
-         do 151 j=1,2
+         do j=1,2
             ba1(j)=0d0
- 151        ba2(j)=0d0
+            ba2(j)=0d0
+         enddo
       end if
 
 c now write information to newpart common-blocks
@@ -3588,9 +3589,10 @@ C
       P(2,4)=0.5*(PPLS2+PMINS2)
       P(2,5)=AMS2
 c
-      do 152 j=1,3
-      ba1(j)=p(1,j)/p(1,4)
- 152  ba2(j)=p(2,j)/p(2,4)
+      do j=1,3
+         ba1(j)=p(1,j)/p(1,4)
+         ba2(j)=p(2,j)/p(2,4)
+      enddo
 
       ifl31=ifls(1,1)
       ifl32=ifls(1,2)

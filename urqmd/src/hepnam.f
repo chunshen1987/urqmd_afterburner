@@ -192,33 +192,23 @@ C...Initial values. Charge (in units of 1/3). Subdivide code.
 C...Read out root name and spin for simple particles and special cases
       if(ida.le.100) then
         chau=chsp(idcm)
-        len=0
-        do 100 lem=1,20
-  100     if(chau(lem:lem).ne.' ') len=lem
+        len=len_trim(chau)
       elseif(kqn.eq.1) then
         chau=chsp(idcm)
-        len=0
-        do 110 lem=1,20
-  110     if(chau(lem:lem).ne.' ') len=lem
+        len=len_trim(chau)
       elseif(idjs.eq.0) then
         chau=chsp(idcm)
-        len=0
-        do 150 lem=1,20
-  150     if(chau(lem:lem).ne.' ') len=lem
+        len=len_trim(chau)
 
 C...Construct root name for SUSY, technicolor, and excited particles
       elseif(kqx.ge.1 .and. kqx.le.5) then
         chau=chsp(idcm)
-        len=0
-        do 250 lem=1,20
-  250     if(chau(lem:lem).ne.' ') len=lem
+        len=len_trim(chau)
 
 C...Construct root name for miscellaneous particles
       elseif(k99.eq.99) then
         chau=chsp(idcm)
-        len=0
-        do 260 lem=1,20
-  260     if(chau(lem:lem).ne.' ') len=lem
+        len=len_trim(chau)
 
 C...Construct root name for diquark. Add on spin.
       elseif(idq1.eq.0) then
@@ -242,17 +232,13 @@ C...Construct root name for diquark. Add on spin.
 C...Construct root name for meson.
       elseif(idq3.eq.0) then
         chau=chsp(idcm)
-        len=0
-        do 200 lem=1,20
-  200     if(chau(lem:lem).ne.' ') len=lem
+        len=len_trim(chau)
 
 C...Construct root name and spin for baryon.
       else
         if(idq3.le.6) then
           chau=chsp(idcm)
-          len=0
-          do 300 lem=1,20
-  300       if(chau(lem:lem).ne.' ') len=lem
+          len=len_trim(chau)
         else
 C...Construct root name and spin for heavy baryon.
           len=0
@@ -271,8 +257,7 @@ C...Construct root name and spin for heavy baryon.
             chau='Omega'''
             if(idjs.eq.4) chau='Omega*'
           endif
-          do 320 lem=1,20
-  320       if(chau(lem:lem).ne.' ') len=lem
+          len=len_trim(chau)
 
 C...Add on heavy flavour content for heavy baryon.
           chau(len+1:len+3)='_'//chsp(idq3)(1:2)

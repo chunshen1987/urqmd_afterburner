@@ -33,7 +33,7 @@ cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
       include 'boxinc.f'
 c
       integer i,j,k,steps,ii,ocharge,ncharge, mc, mp, noc, it1,it2
-      real*8 sqrts,otime,xdummy,st
+      real*8 sqrts,otime,xdummy,st,collision_sqrts
       logical isstable
       integer stidx,CTOsave
       real*8 Ekinbar, Ekinmes, ESky2, ESky3, EYuk, ECb, EPau
@@ -153,13 +153,14 @@ c  store actual time in acttime, propagation time st=cttime(k)-acttime
 c  new actual time (for upcoming collision)
             acttime = cttime(k)
 
-c  perform collision 
-
-            if(cti2(k).gt.0.and.
-     .           abs(sqrts(cti1(k),cti2(k))-ctsqrts(k)).gt.1d-3)then
-               write(6,*)' ***(E) wrong collision update (col) ***'
-               write(6,*)cti1(k),cti2(k),
-     .              ctsqrts(k),sqrts(cti1(k),cti2(k))
+c  Check the collision table. Decays and wall collisions have no
+c  second particle, so evaluate sqrts only for two-particle collisions.
+            if(cti2(k).gt.0) then
+               collision_sqrts=sqrts(cti1(k),cti2(k))
+               if(abs(collision_sqrts-ctsqrts(k)).gt.1d-3) then
+                  write(6,*)' ***(E) wrong collision update (col) ***'
+                  write(6,*)cti1(k),cti2(k),ctsqrts(k),collision_sqrts
+               endif
             else if(cti2(k).eq.0.and.
      .              abs(fmass(cti1(k))-ctsqrts(k)).gt.1d-3) then
                write(6,*)' *** main(W) wrong collision update (decay)'

@@ -2,12 +2,14 @@
 #  Makefile osc2u                                    Chun Shen Mar. 19, 2013
 # ===========================================================================
 ##
-##  Environments :	MAIN	= 	main sourcefile		[uqmd.f]
-##			TYPE	=	operating system	['uname']
+##  Build variables
+##    FC      Fortran compiler [gfortran]
+##    FFLAGS  Fortran compiler flags [-O3 -Wall]
+##    MAIN    executable name [osc2u.e]
 ##
 ##  Usage : 	(g)make	[all]		compile the whole project		
 ##			install		make all and copy binary to $INSTPATH
-##			clean		remove objectfiles in obj_$TYPE 
+##			clean		remove object files
 ##			distclean	remove all objectsfiles and binaries
 ##  
 
@@ -15,14 +17,13 @@
 # ----------------------------------------- 
 
 
-FFLAGS= -O3 -Wall
+.DEFAULT_GOAL := all
 
-RM		=	rm -f
-O               =       .o
-LDFLAGS         =       $(FFLAGS)
-SYSTEMFILES     =       $(SRCGNU)
-
-
+ifeq ($(origin FC), default)
+FC = gfortran
+endif
+FC ?= gfortran
+FFLAGS ?= -O3 -Wall
 
 # --------------- Files involved ------------------
 
@@ -33,53 +34,50 @@ endif
 SRC		=	osc2u.f pdg2ityp.f vni_procev.f blockres.f dectim.f \
 			gnuranf.f
 
-INC		= 	ucoms.f comres.f
 
 # -------------------------------------------------
 
 OBJDIR		=	obj
-SRCFILES 	= 	$(SRC) $(INC) GNUmakefile
-OBJECTS		=	$(addprefix $(OBJDIR)/, $(addsuffix $O, \
+OBJECTS		=	$(addprefix $(OBJDIR)/, $(addsuffix .o, \
 			$(basename $(SRC))))
 TARGET		=	$(MAIN)
 INSTPATH	=	../
 
 # --------------- Pattern rules -------------------
 
-$(OBJDIR)/%.o: %.f
+$(OBJDIR)/%.o: %.f GNUmakefile | $(OBJDIR)
 	$(FC) $(FFLAGS) -c $< -o $@
-
-%.f:
-	if [ -f $@ ] ; then touch $@ ; else false ; fi
 
 # -------------------------------------------------
 
-.PHONY:		all mkobjdir clean distclean install
+.PHONY:		all help mkobjdir clean distclean install
 
-all:		mkobjdir $(TARGET)
+all:		$(TARGET)
 
 help:
 		@grep '^##' GNUmakefile
 
-mkobjdir:	
-		-@mkdir -p $(OBJDIR)
+mkobjdir:	$(OBJDIR)
 
-$(TARGET):	$(OBJECTS)	
-		$(FC) $(OBJECTS) -o $(TARGET) $(LDFLAGS) 
-#		strip $(TARGET)
+$(OBJDIR):
+	mkdir -p $@
 
-clean:		
-		-rm $(OBJECTS)
+$(TARGET):	$(OBJECTS)
+	$(FC) $(FFLAGS) $(LDFLAGS) -o $@ $(OBJECTS)
 
-distclean:	
-		-rm $(TARGET)
-		-rm -r obj*
+clean:
+	$(RM) $(OBJECTS)
+
+distclean:
+	$(RM) $(TARGET)
+	$(RM) -r $(OBJDIR)
 
 install:	$(TARGET)
 		cp $(TARGET) $(INSTPATH)
 
 # --------------- Dependencies -------------------
 
-./osc2u.f:	ucoms.f 
-./procev.f:	ucoms.f
-./pdg2ityp.f:	comres.f
+$(OBJDIR)/osc2u.o:      ucoms.f comres.f
+$(OBJDIR)/vni_procev.o: ucoms.f comres.f
+$(OBJDIR)/blockres.o:   comres.f
+$(OBJDIR)/dectim.o:     ucoms.f

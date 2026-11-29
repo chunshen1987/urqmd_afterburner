@@ -792,16 +792,10 @@ c  Program output
 
 c  Program variables
 
-      integer*4   i,j1,j2,j3,m1,m2
+      integer          i
 
 c  Program start
-      do 1 j1=0,jmax
-         do 1 j2=0,jmax
-            do 1 m1=-jmax,jmax
-               do 1 m2=-jmax,jmax
-                  do 1 j3=0,jmax
-                     cgktab(j1,j2,m1,m2,j3)=-9.d0
- 1                continue
+      cgktab=-9.d0
 
 
       LogFak( 0 ) = 0.d0 

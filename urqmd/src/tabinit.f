@@ -27,7 +27,7 @@ c set the defaultname of the file, containing the table
       b=io.eq.1
 
 c get the name of the table from the environment variable
-      call getenv('URQMD_TAB',tabname)
+      call get_environment_variable('URQMD_TAB',tabname)
 c if it is empty, use the default name
       if (tabname(1:4).eq.'    ') then
          tabname=deftab
@@ -43,7 +43,7 @@ c close the file handle
 c         close (unit=75, status='delete')
          if(b)write (6,*) 'No file:',tabname,'in this directory'
 c get the full path of the executable, ...
-         call getenv('_',pwdcmd)
+         call get_environment_variable('_',pwdcmd)
          write (6,*) 'pwd:',pwdcmd
 c extract the path 
          i=max(index(pwdcmd,defexe),2)

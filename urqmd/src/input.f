@@ -380,16 +380,16 @@ c header for output files
 
 c open fortran-unit 9 for input
 c and units 14, 15 for output
-      call getenv('ftn09',file9)
-      call getenv('ftn10',file10)
-      call getenv('ftn13',file13)
-      call getenv('ftn14',file14)
-      call getenv('ftn15',file15)
-      call getenv('ftn16',file16)
-      call getenv('ftn17',file17)
-      call getenv('ftn19',file19)
-      call getenv('ftn20',file20)
-      call getenv('ftn30',file30)
+      call get_environment_variable('ftn09',file9)
+      call get_environment_variable('ftn10',file10)
+      call get_environment_variable('ftn13',file13)
+      call get_environment_variable('ftn14',file14)
+      call get_environment_variable('ftn15',file15)
+      call get_environment_variable('ftn16',file16)
+      call get_environment_variable('ftn17',file17)
+      call get_environment_variable('ftn19',file19)
+      call get_environment_variable('ftn20',file20)
+      call get_environment_variable('ftn30',file30)
       if (file9(1:4).ne.'    ') then
          OPEN(UNIT=9,FILE=file9,STATUS='OLD',FORM='FORMATTED')
 C peak into input file to find out if cto40 is specified.
