@@ -116,10 +116,11 @@ c     return to caller
 
 
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-      subroutine getnext(k)
+      subroutine getnext(k,motion)
 c
 c     Revision : 1.0
 C
+cinput motion : energies and velocities from the current scan phase
 coutput k : index of next collison
 c
 c {\tt getnext} returns the index of the next collision or decay 
@@ -134,6 +135,7 @@ C
       include 'coms.f'
       include 'options.f'
       include 'colltab.f'
+      real*8 motion(0:3,nmax)
 
 c Compact only when there are processed entries to remove.
        if(actcol.gt.1.and.dble(nct)/ncollmax.ge.0.8) call collshrink
@@ -158,9 +160,9 @@ c     (due to previous interaction of one of the collision partners)
 c     then find new collision partners for the particle(s) via calls
 c     to collupd
       if (.not.ctvalid(k)) then
-         call collupd(cti1(k),1)
+         call collupd(cti1(k),1,motion)
 c     second call only if not a decay entry
-         if(cti2(k).gt.0) call collupd(cti2(k),1)
+         if(cti2(k).gt.0) call collupd(cti2(k),1,motion)
 c     if the current collision is now marked "T" - true - return
          if(ctvalid(k)) then
             actcol = k
@@ -209,7 +211,7 @@ c     reset pointer to current collision
       end
 
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-      subroutine colload
+      subroutine colload(motion)
 c
 c     Revision : 1.0 
 c
@@ -226,26 +228,29 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
       include 'coms.f'
       include 'colltab.f'
+      real*8 motion(0:3,nmax)
 
 c Only slots 1 through nct are live. ctset fills every inserted slot.
       nct = 0
       actcol = 0
+      call collkinematics(motion)
 
 c     outer loop over all particles
       do 20 i=1,npart
 c     call collupd for inner loop, -1: inner loop only from i+1 to npart
-         call collupd(i,-1)
+         call collupd(i,-1,motion)
  20   continue
       return
       end
 
 ccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-      subroutine collupd(i,all)
+      subroutine collupd(i,all,motion)
 c
 c     Revision : 1.0
 C
 cinput i   : particle to be checked for collison or decay
 cinput all : flag for update mode
+cinput motion : energies and velocities from the current scan phase
 c
 c {\tt collupd} checks whether particle {\tt i} will collide or decay
 c in the time interval between the current time {\tt acttime} 
@@ -266,9 +271,11 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
       include 'colltab.f'
       include 'boxinc.f'
 
+      real*8 motion(0:3,nmax)
       real*8 distances(-1:1,-1:1,-1:1),times(-1:1,-1:1,-1:1)
       real*8 dst2,period
       integer image_limit,ix,iy,iz
+      real*8 separation(3),dv(3),v2
       logical pair_ready
       integer i,all
       integer j,imin,jmin,j0,A
@@ -390,10 +397,26 @@ c    accordingly)
      &          (i.le.Apt.and.j.gt.Apt).or.(j.le.Apt.and.i.gt.Apt))
      &         ) then
 
+c In the computational frame use r_i-r_j (fm) and v_i-v_j (c).
+c For a single image, test the open time window (fm/c) before
+c setting up the pair boost. Equal velocities give a constant
+c separation.
+               separation(1)=rx(i)-rx(j)
+               separation(2)=ry(i)-ry(j)
+               separation(3)=rz(i)-rz(j)
+               dv=motion(1:3,i)-motion(1:3,j)
+               v2=dot_product(dv,dv)
+               if(v2.le.0.d0) cycle
+               if(image_limit.eq.0) then
+                  tcoll=-(dot_product(dv,separation)/v2)
+                  if(.not.(tcoll.gt.0.d0.and.tcoll.lt.tmin)) cycle
+                  times(0,0,0)=tcoll
+               endif
+
 c Check all neighboring images in a periodic box. Each image has
 c its own closest-approach time and hence its own formation factors.
-               call nxtcoll(i,j,image_limit,period,tmin,
-     &                      distances,times)
+               call nxtcoll(i,j,image_limit,period,distances,times,
+     &                      motion(0,i),motion(0,j),separation,dv,v2)
                pair_ready=.false.
                do iz=-image_limit,image_limit
                   do iy=-image_limit,image_limit
@@ -616,54 +639,54 @@ CCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCCC
 
 
 cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc
-      subroutine nxtcoll(j,k,image_limit,period,tmax,dst,dtauc)
-c Return the squared impact parameter in the pair rest frame and
-c the time of closest approach in the computational frame for each
-c requested image. For a single image, skip the boost if its time
-c is outside the open interval (0,tmax).
+      subroutine collkinematics(motion)
+c Cache the on-shell energy (GeV) and velocity (in units of c) in
+c the computational frame. Use the same momenta as nxtcoll, without
+c the Fermi momentum used separately by sqrts.
+      implicit none
+      include 'coms.f'
+      real*8 motion(0:3,nmax),energy
+      integer i
+
+      do i=1,npart
+         energy=sqrt(px(i)**2+py(i)**2+pz(i)**2+fmass(i)**2)
+         motion(0,i)=energy
+c nxtcoll rejects particles with nonpositive energy.
+         if(energy.le.0.d0) then
+            motion(1:3,i)=0.d0
+         else
+            motion(1,i)=px(i)/energy
+            motion(2,i)=py(i)/energy
+            motion(3,i)=pz(i)/energy
+         endif
+      enddo
+      end
+
+      subroutine nxtcoll(j,k,image_limit,period,dst,dtauc,
+     &                   e1,e2,separation,bt,bt2)
+c Compute squared impact parameters (fm**2) in the pair rest frame.
+c For periodic images also fill their computational-frame times
+c (fm/c). The caller supplies the time for a single image.
       implicit none
       include 'coms.f'
       integer j,k,i,image_limit,ix,iy,iz
       real*8 period,dst(-1:1,-1:1,-1:1),dtauc(-1:1,-1:1,-1:1)
+      real*8 e1,e2
       real*8 p1(0:3),p2(0:3),separation(3),dr(3)
       real*8 dp(3),du(3),bt_com(3),bt(3)
-      real*8 du2,dp2,dudp,bt_du,bt_dp,btdr,bt2
-      real*8 gam_com,gam_com2,bt_com2,tmax,primary_time
+      real*8 du2,dp2,dudp,bt_du,bt_dp,bt2
+      real*8 gam_com,gam_com2,bt_com2
 
-      separation(1)=rx(j)-rx(k)
-      separation(2)=ry(j)-ry(k)
-      separation(3)=rz(j)-rz(k)
-
-      p1(0)=sqrt(px(j)**2+py(j)**2+pz(j)**2+fmass(j)**2)
+      p1(0)=e1
       p1(1)=px(j)
       p1(2)=py(j)
       p1(3)=pz(j)
-      p2(0)=sqrt(px(k)**2+py(k)**2+pz(k)**2+fmass(k)**2)
+      p2(0)=e2
       p2(1)=px(k)
       p2(2)=py(k)
       p2(3)=pz(k)
 
       if(p1(0).le.0.d0.or.p2(0).le.0.d0) goto 90
-
-c The time test uses the relative velocity in the computational frame.
-      bt2=0.d0
-      do i=1,3
-         bt(i)=p1(i)/p1(0)-p2(i)/p2(0)
-         bt2=bt2+bt(i)**2
-      enddo
-      if(bt2.le.0.d0) goto 90
-      if(image_limit.eq.0) then
-         btdr=0.d0
-         do i=1,3
-            btdr=btdr+bt(i)*separation(i)
-         enddo
-         primary_time=-(btdr/bt2)
-         if(.not.(primary_time.gt.0.d0.and.primary_time.lt.tmax)) then
-            dst(0,0,0)=hit_sphere
-            dtauc(0,0,0)=primary_time
-            return
-         endif
-      endif
 
 c The pair center-of-momentum boost is shared by all periodic images.
       bt_com2=0.d0
@@ -697,15 +720,15 @@ c The pair center-of-momentum boost is shared by all periodic images.
                enddo
                du2=0.d0
                dudp=0.d0
-               btdr=0.d0
                do i=1,3
-                  btdr=btdr+bt(i)*dr(i)
                   du(i)=dr(i)+bt_com(i)*
      &                  (gam_com2*bt_du+gam_com*(r0(j)-r0(k)))
                   du2=du2+du(i)*du(i)
                   dudp=dudp+du(i)*dp(i)
                enddo
-               dtauc(ix,iy,iz)=-(btdr/bt2)
+c The caller has already filled the primary time for a single image.
+               if(image_limit.ne.0)
+     &            dtauc(ix,iy,iz)=-(dot_product(bt,dr)/bt2)
                dst(ix,iy,iz)=du2-dudp*dudp/dp2
             enddo
          enddo

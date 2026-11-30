@@ -39,6 +39,7 @@ c
       real*8 Ekinbar, Ekinmes, ESky2, ESky3, EYuk, ECb, EPau
       common /energies/ Ekinbar, Ekinmes, ESky2, ESky3, EYuk, ECb, EPau
       integer cti1sav,cti2sav
+      real*8 motion(0:3,nmax)
   
 c
 c     numerical/technical initialisation
@@ -131,7 +132,7 @@ c  option for MD without collision term
          if(CTOption(16).ne.0) goto 103
 
 c  Load collision table with next collisions in current timestep
-         call colload
+         call colload(motion)
 c     check for collisions in time-step, nct = # of collisions in table
          if (nct.gt.0) then
 
@@ -141,7 +142,7 @@ c     entry-point for collision loop in case of full colload after every coll.
 c     normal entry-point for collision loop 
  100        continue
 c     get next collision
-            call getnext(k)
+            call getnext(k,motion)
 
 c     exit collision loop if no collisions are left
             if (k.eq.0) goto 102
@@ -190,21 +191,23 @@ c  update collision table
 c
 c     normal update mode
             if(CTOption(17).eq.0) then
+c Scattering can change momenta, masses, and particle indices.
+               call collkinematics(motion)
                if(nexit.eq.0) then
 c     new collision partners for pauli-blocked states (nexit=0)
                   if (cti1(k).ne.cti1sav.or.cti2(k).ne.cti2sav) then
                    cti1(k) = cti1sav 
                    cti2(k) = cti2sav 
                   endif
-                  call collupd(cti1(k),1)
-                  if(cti2(k).gt.0) call collupd(cti2(k),1)
+                  call collupd(cti1(k),1,motion)
+                  if(cti2(k).gt.0) call collupd(cti2(k),1,motion)
                else
                   ncharge=0
 c     new collision partners for scattered/produced particles (nexit><0)
                   do 30 i=1,nexit
 c     ncharge is used for charge conservation check
                      ncharge=ncharge+charge(inew(i))
-                     call collupd(inew(i),1)
+                     call collupd(inew(i),1,motion)
  30               continue
 
 c     charge conservation check
@@ -219,13 +222,13 @@ c     charge conservation check
 
 c     update collisions for partners of annihilated particles
                do 55 ii=1,nsav
-                  call collupd(ctsav(ii),1)
+                  call collupd(ctsav(ii),1,motion)
  55            continue
                nsav=0
 
             else ! (CTOption(17).ne.0)
 c     full collision load
-               call colload
+               call colload(motion)
             endif
 
             if (CTOption(17).eq.0) goto 100
